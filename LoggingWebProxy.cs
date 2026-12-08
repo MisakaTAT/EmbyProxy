@@ -4,39 +4,59 @@ using System.Net;
 namespace EmbyProxy
 {
     /// <summary>
-    /// Wraps the real proxy so every proxy lookup can be shown on the plugin page.
+    /// Selects and logs the route using the settings available at each proxy lookup.
     /// </summary>
-    internal sealed class LoggingWebProxy : IWebProxy
+    internal sealed class LoggingWebProxy : IWebProxy, ICredentials
     {
-        private readonly IWebProxy _inner;
+        private readonly Func<IWebProxy> _getConfiguredProxy;
         private readonly Func<bool> _isLoggingEnabled;
+        private readonly IWebProxy _originalProxy;
+        private readonly ICredentials _defaultCredentials;
 
-        public LoggingWebProxy(IWebProxy inner, Func<bool> isLoggingEnabled)
+        public LoggingWebProxy(Func<IWebProxy> getConfiguredProxy, Func<bool> isLoggingEnabled,
+            IWebProxy originalProxy, ICredentials defaultCredentials)
         {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+            _getConfiguredProxy = getConfiguredProxy;
             _isLoggingEnabled = isLoggingEnabled;
+            _originalProxy = originalProxy;
+            _defaultCredentials = defaultCredentials;
+            // SocketsHttpHandler caches this provider when it first sends a request.
+            Credentials = this;
         }
 
-        public ICredentials Credentials
-        {
-            get => _inner.Credentials;
-            set => _inner.Credentials = value;
-        }
+        public ICredentials Credentials { get; set; }
 
         public Uri GetProxy(Uri destination)
         {
-            var proxyAddress = _inner.GetProxy(destination);
+            var configuredProxy = _getConfiguredProxy();
+            var proxy = configuredProxy ?? _originalProxy;
+            var address = proxy != null && !proxy.IsBypassed(destination) ? proxy.GetProxy(destination) : null;
+            if (address == destination)
+            {
+                address = null;
+            }
 
             if (IsLoggingEnabled())
             {
-                var bypassed = _inner.IsBypassed(destination);
-                RequestLog.Record(destination, bypassed ? RequestKind.Bypassed : RequestKind.Proxied);
+                var kind = configuredProxy != null
+                    ? address == null ? RequestKind.Bypassed : RequestKind.Proxied
+                    : address == null ? RequestKind.Direct : RequestKind.OtherProxy;
+                RequestLog.Record(destination, kind);
             }
 
-            return proxyAddress;
+            return address;
         }
 
-        public bool IsBypassed(Uri host) => _inner.IsBypassed(host);
+        // Keep route selection in GetProxy so both decisions use the same settings.
+        public bool IsBypassed(Uri host) => false;
+
+        NetworkCredential ICredentials.GetCredential(Uri uri, string authType)
+        {
+            var credentials = uri is ProxySettings.ProxyEndpoint endpoint
+                ? endpoint.Credentials
+                : _originalProxy?.Credentials ?? _defaultCredentials;
+            return credentials?.GetCredential(uri, authType);
+        }
 
         private bool IsLoggingEnabled()
         {

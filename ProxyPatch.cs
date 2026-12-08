@@ -105,24 +105,9 @@ namespace EmbyProxy
                 return;
             }
 
-            var options = plugin.GetPluginOptions();
-            if (options == null || !options.Enabled)
-            {
-                RequestLog.NoteHandler(false);
-                return;
-            }
-
-            var proxy = plugin.GetCurrentProxy();
-            if (proxy == null)
-            {
-                RequestLog.NoteHandler(false);
-                RequestLog.NoteError("代理地址无效，未能配置 HTTP 处理器");
-                return;
-            }
-
             try
             {
-                if (ConfigureHandler(__result, proxy))
+                if (ConfigureHandler(__result, plugin))
                 {
                     RequestLog.NoteHandler(true);
                 }
@@ -140,11 +125,12 @@ namespace EmbyProxy
             }
         }
 
-        internal static bool ConfigureHandler(object handler, IWebProxy proxy)
+        private static bool ConfigureHandler(object handler, Plugin plugin)
         {
             if (handler is HttpClientHandler httpClientHandler)
             {
-                httpClientHandler.Proxy = proxy;
+                httpClientHandler.Proxy = CreateProxy(plugin, httpClientHandler.UseProxy,
+                    httpClientHandler.Proxy, httpClientHandler.DefaultProxyCredentials);
                 httpClientHandler.UseProxy = true;
                 return true;
             }
@@ -153,14 +139,30 @@ namespace EmbyProxy
             var proxyProperty = handlerType.GetProperty("Proxy", BindingFlags.Instance | BindingFlags.Public);
             var useProxyProperty = handlerType.GetProperty("UseProxy", BindingFlags.Instance | BindingFlags.Public);
 
-            if (proxyProperty?.CanWrite != true || useProxyProperty?.CanWrite != true)
+            if (proxyProperty?.CanRead != true || !proxyProperty.CanWrite ||
+                useProxyProperty?.CanRead != true || !useProxyProperty.CanWrite)
             {
                 return false;
             }
 
-            proxyProperty.SetValue(handler, proxy, null);
+            var defaultCredentialsProperty = handlerType.GetProperty("DefaultProxyCredentials",
+                BindingFlags.Instance | BindingFlags.Public);
+            var originalProxy = proxyProperty.GetValue(handler) as IWebProxy;
+            var useOriginalProxy = (bool)useProxyProperty.GetValue(handler);
+            var defaultCredentials = defaultCredentialsProperty?.GetValue(handler) as ICredentials;
+            proxyProperty.SetValue(handler, CreateProxy(plugin, useOriginalProxy, originalProxy, defaultCredentials), null);
             useProxyProperty.SetValue(handler, true, null);
             return true;
+        }
+
+        private static IWebProxy CreateProxy(Plugin plugin, bool useOriginalProxy, IWebProxy originalProxy,
+            ICredentials defaultCredentials)
+        {
+            return new LoggingWebProxy(
+                () => ReferenceEquals(Plugin.Instance, plugin) ? plugin.GetCurrentProxy() : null,
+                () => ReferenceEquals(Plugin.Instance, plugin) && plugin.CurrentOptions?.EnableRequestLog == true,
+                useOriginalProxy ? originalProxy ?? HttpClient.DefaultProxy : null,
+                defaultCredentials);
         }
     }
 }

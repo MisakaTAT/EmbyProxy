@@ -55,13 +55,12 @@ namespace EmbyProxy
                 return false;
             }
 
-            proxy = new WebProxy(proxyUri)
+            var credentials = string.IsNullOrEmpty(username) ? null : new NetworkCredential(username, password);
+            proxy = new WebProxy(new ProxyEndpoint(proxyUri, credentials))
             {
                 BypassProxyOnLocal = true,
                 BypassList = BypassAddressList,
-                Credentials = string.IsNullOrEmpty(username)
-                    ? null
-                    : new NetworkCredential(username, password)
+                Credentials = credentials
             };
 
             return true;
@@ -75,6 +74,23 @@ namespace EmbyProxy
             }
 
             return proxyUri.AbsoluteUri.TrimEnd('/');
+        }
+
+        internal sealed class ProxyEndpoint : Uri
+        {
+            public ProxyEndpoint(Uri address, NetworkCredential credentials)
+                : base(address.AbsoluteUri)
+            {
+                Credentials = credentials;
+            }
+
+            public ICredentials Credentials { get; }
+
+            // Key the connection pool by settings instance without changing the URI used for authentication.
+            public override bool Equals(object other) => ReferenceEquals(this, other);
+
+            // An unmanaged Uri for the same address has the base hash code.
+            public override int GetHashCode() => ~base.GetHashCode();
         }
     }
 }

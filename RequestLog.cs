@@ -201,7 +201,7 @@ namespace EmbyProxy
             builder.AppendLine("代理状态: " + proxyStatus);
             builder.AppendLine("补丁状态: " + patchStatus);
             builder.AppendLine("请求日志挂钩: " + requestHookStatus);
-            builder.AppendLine(string.Format("HTTP 处理器: 创建 {0} 个，成功设置代理 {1} 个", handlersCreated, handlersConfigured));
+            builder.AppendLine(string.Format("HTTP 处理器: 创建 {0} 个，可即时切换代理 {1} 个", handlersCreated, handlersConfigured));
             builder.AppendLine(string.Format("请求: {0} 次（代理 {1}，绕过 {2}，直连 {3}，其他代理 {4}）", total, proxied, bypassed, direct, otherProxy));
 
             if (dropped > 0)

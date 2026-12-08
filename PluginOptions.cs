@@ -11,7 +11,7 @@ namespace EmbyProxy
         public override string EditorTitle => "代理服务器";
 
         [DisplayName("启用代理")]
-        [Description("让 Emby 服务器发起的相关 HTTP 请求使用代理。修改后立即对新建连接生效。")]
+        [Description("让 Emby 服务器发起的相关 HTTP 请求使用代理。保存后，后续请求按新设置发送。")]
         public bool Enabled { get; set; }
 
         [DisplayName("代理地址")]

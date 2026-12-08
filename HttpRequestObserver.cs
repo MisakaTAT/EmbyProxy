@@ -9,8 +9,7 @@ using System.Threading;
 namespace EmbyProxy
 {
     /// <summary>
-    /// Records outbound HTTP requests that do <b>not</b> go through the plugin's proxy.
-    /// Requests through the proxy are recorded by <see cref="LoggingWebProxy"/>.
+    /// Records outbound HTTP requests from handlers outside the plugin's routing hook.
     /// </summary>
     internal sealed class HttpRequestObserver : IDisposable
     {
@@ -110,7 +109,7 @@ namespace EmbyProxy
 
                 var proxy = GetProxy(__instance);
 
-                // Proxied requests are recorded by LoggingWebProxy.
+                // Managed handlers log their route when LoggingWebProxy selects it.
                 if (proxy is LoggingWebProxy)
                 {
                     return;

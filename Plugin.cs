@@ -89,14 +89,14 @@ namespace EmbyProxy
 
         public IWebProxy GetCurrentProxy()
         {
-            var options = CurrentOptions;
-            if (options == null || !options.Enabled || string.IsNullOrWhiteSpace(options.ProxyUrl))
-            {
-                return null;
-            }
-
             lock (_proxyLock)
             {
+                var options = CurrentOptions;
+                if (options == null || !options.Enabled || string.IsNullOrWhiteSpace(options.ProxyUrl))
+                {
+                    return null;
+                }
+
                 if (_cachedProxy != null && string.Equals(_cachedProxyUrl, options.ProxyUrl, StringComparison.Ordinal))
                 {
                     return _cachedProxy;
@@ -107,7 +107,7 @@ namespace EmbyProxy
                     return null;
                 }
 
-                _cachedProxy = new LoggingWebProxy(proxy, () => CurrentOptions?.EnableRequestLog == true);
+                _cachedProxy = proxy;
                 _cachedProxyUrl = options.ProxyUrl;
                 return _cachedProxy;
             }
